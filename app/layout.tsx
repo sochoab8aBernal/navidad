@@ -14,7 +14,7 @@ const body = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "Amigo Secreto Navideño 🎄",
+  title: "Amigo Secreto Navideño Panchitos 🎄",
   description: "Regístrate, pide tu regalo y descubre a quién le darás en el sorteo navideño.",
 };
 
