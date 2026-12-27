@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🎄 Amigo Secreto Navideño
 
-## Getting Started
+App web (optimizada para celular) para hacer el sorteo de amigo secreto:
 
-First, run the development server:
+1. Cada persona entra, escribe su **nombre** y **qué quiere de navidad** (presupuesto **$50.000 COP**).
+2. Gira la **esfera mágica 3D** y le sale alguien al azar.
+3. Quien ya salió no puede volver a salir (aparece tachado en el listado) y nadie se saca a sí mismo.
+4. En `/admin` hay un panel para ver quién le regala a quién, deshacer sorteos, eliminar personas y exportar a CSV.
+
+## Probar en tu computador
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- App: http://localhost:3000
+- Panel: http://localhost:3000/admin (contraseña local: `navidad2026`)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+En local los datos se guardan en memoria (se borran al reiniciar el servidor).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Publicar gratis en Vercel
 
-## Learn More
+1. Sube esta carpeta a un repositorio de GitHub.
+2. En [vercel.com](https://vercel.com) → **Add New → Project** → importa el repositorio → **Deploy**.
+3. Base de datos gratis: en el proyecto de Vercel ve a **Storage → Create Database → Upstash for Redis** (plan **Free**) y conéctala al proyecto. Vercel agrega solo las variables `KV_REST_API_URL` y `KV_REST_API_TOKEN`.
+4. En **Settings → Environment Variables** agrega `ADMIN_PASSWORD` con la contraseña que quieras para el panel.
+5. Ve a **Deployments → ⋯ → Redeploy** para que tome las variables.
 
-To learn more about Next.js, take a look at the following resources:
+Listo: comparte el enlace `https://tu-proyecto.vercel.app` y entra al panel en `https://tu-proyecto.vercel.app/admin`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Cambiar el presupuesto o el título
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Edita `lib/config.ts`.
