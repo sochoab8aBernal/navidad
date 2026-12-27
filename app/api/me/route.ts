@@ -1,4 +1,4 @@
-import { candidatesFor, findByCredentials, readState } from "@/lib/store";
+import { findByCredentials, readState } from "@/lib/store";
 
 export async function GET(request: Request) {
   const id = request.headers.get("x-participant-id");
@@ -12,6 +12,6 @@ export async function GET(request: Request) {
   return Response.json({
     me: { name: me.name, wish: me.wish },
     assigned: assigned ? { name: assigned.name, wish: assigned.wish } : null,
-    pool: assigned ? [] : candidatesFor(state, me).map((p) => p.name),
+    pool: assigned ? [] : state.participants.filter((p) => p.id !== me.id).map((p) => p.name),
   });
 }

@@ -279,7 +279,7 @@ function DrawStage({
         </p>
         <p className="mt-1 text-sm text-white/60">
           {noOneAvailable
-            ? "Todavía no hay nadie disponible para ti."
+            ? "Todavía no hay más participantes registrados."
             : "La esfera mágica elegirá a quién le darás tu regalo."}
         </p>
       </div>
@@ -301,7 +301,7 @@ function DrawStage({
         <>
           <MagicRing ref={ringRef} names={data.pool} />
           <p className="h-6 text-center text-sm text-gold">
-            {landed ? `✨ ¡${landed}! ✨` : spinning ? "La magia está girando..." : `${data.pool.length} ${data.pool.length === 1 ? "persona disponible" : "personas disponibles"}`}
+            {landed ? `✨ ¡${landed}! ✨` : spinning ? "La magia está girando..." : "¿Quién será? 🤔"}
           </p>
           <button
             onClick={spin}

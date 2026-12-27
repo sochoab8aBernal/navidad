@@ -1,4 +1,4 @@
-import { candidatesFor, findByCredentials, mutate, pickReceiver } from "@/lib/store";
+import { findByCredentials, mutate, pickReceiver } from "@/lib/store";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
         me.drewId = null;
       }
 
-      const pool = candidatesFor(state, me).map((p) => p.name);
+      const pool = state.participants.filter((p) => p.id !== me.id).map((p) => p.name);
       const receiver = pickReceiver(state, me);
       if (!receiver) {
         return {
