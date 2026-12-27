@@ -21,9 +21,26 @@ const LOCK_KEY = "sorteo-navidad:lock";
 const redisUrl = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
 const redisToken = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
 
-const redis = redisUrl && redisToken ? new Redis({ url: redisUrl, token: redisToken }) : null;
+const redis =
+  redisUrl && redisToken ? new Redis({ url: redisUrl, token: redisToken, automaticDeserialization: false }) : null;
 
 export const storageMode: "redis" | "memory" = redis ? "redis" : "memory";
+
+// Scripts run on the primary, so they never see a stale replica copy.
+const READ_SCRIPT = `return redis.call('GET', KEYS[1])`;
+// Only saves if nobody changed the state since we read it.
+const COMPARE_AND_SET_SCRIPT = `
+local current = redis.call('GET', KEYS[1])
+if (current or '') == ARGV[1] then
+  redis.call('SET', KEYS[1], ARGV[2])
+  return 1
+end
+return 0`;
+const RELEASE_LOCK_SCRIPT = `
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('DEL', KEYS[1])
+end
+return 0`;
 
 const globalForStore = globalThis as unknown as {
   __sorteoState?: State;
@@ -34,28 +51,29 @@ function emptyState(): State {
   return { participants: [] };
 }
 
+async function readRaw(): Promise<string | null> {
+  const raw = await redis!.eval<[], string | null>(READ_SCRIPT, [STATE_KEY], []);
+  return typeof raw === "string" && raw.length > 0 ? raw : null;
+}
+
+function parseState(raw: string | null): State {
+  return raw ? (JSON.parse(raw) as State) : emptyState();
+}
+
 export async function readState(): Promise<State> {
-  if (redis) {
-    const data = await redis.get<State>(STATE_KEY);
-    return data ?? emptyState();
-  }
+  if (redis) return parseState(await readRaw());
   globalForStore.__sorteoState ??= emptyState();
   return structuredClone(globalForStore.__sorteoState);
 }
 
-async function writeState(state: State) {
-  if (redis) {
-    await redis.set(STATE_KEY, state);
-    return;
-  }
-  globalForStore.__sorteoState = structuredClone(state);
-}
-
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const BUSY_MESSAGE = "El sorteo está ocupado, intenta de nuevo en unos segundos.";
 
 /**
  * Runs `fn` with exclusive access to the state so two people spinning at the
- * same time can never get the same person.
+ * same time can never get the same person. `fn` may run more than once if a
+ * concurrent change is detected, so it must only modify the state it receives.
  */
 export async function mutate<T>(fn: (state: State) => T | Promise<T>): Promise<T> {
   if (!redis) {
@@ -63,30 +81,37 @@ export async function mutate<T>(fn: (state: State) => T | Promise<T>): Promise<T
     const run = prev.catch(() => undefined).then(async () => {
       const state = await readState();
       const result = await fn(state);
-      await writeState(state);
+      globalForStore.__sorteoState = structuredClone(state);
       return result;
     });
     globalForStore.__sorteoQueue = run;
     return run;
   }
 
+  const deadline = Date.now() + 45_000;
   const lockId = randomUUID();
-  for (let attempt = 0; attempt < 60; attempt++) {
-    const ok = await redis.set(LOCK_KEY, lockId, { nx: true, px: 10_000 });
-    if (ok) {
-      try {
-        const state = await readState();
-        const result = await fn(state);
-        await writeState(state);
-        return result;
-      } finally {
-        const owner = await redis.get<string>(LOCK_KEY);
-        if (owner === lockId) await redis.del(LOCK_KEY);
-      }
+
+  while (Date.now() < deadline) {
+    const locked = await redis.set(LOCK_KEY, lockId, { nx: true, px: 15_000 });
+    if (!locked) {
+      await sleep(40 + Math.random() * 120);
+      continue;
     }
-    await sleep(100 + Math.random() * 150);
+    try {
+      const raw = await readRaw();
+      const state = parseState(raw);
+      const result = await fn(state);
+      const saved = await redis.eval<[string, string], number>(COMPARE_AND_SET_SCRIPT, [STATE_KEY], [
+        raw ?? "",
+        JSON.stringify(state),
+      ]);
+      if (Number(saved) === 1) return result;
+    } finally {
+      await redis.eval(RELEASE_LOCK_SCRIPT, [LOCK_KEY], [lockId]);
+    }
+    await sleep(20 + Math.random() * 60);
   }
-  throw new Error("El sorteo está ocupado, intenta de nuevo en unos segundos.");
+  throw new Error(BUSY_MESSAGE);
 }
 
 export function normalizeName(name: string) {
